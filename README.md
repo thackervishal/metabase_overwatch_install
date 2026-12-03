@@ -5,10 +5,10 @@
 <table>
   <tr>
     <td width="200">
-      <a href="https://youtu.be/4bLt9BX89OE"><img src="https://img.youtube.com/vi/4bLt9BX89OE/maxresdefault.jpg" width="200" alt="Watch the demo video"></a>
+      <a href="https://youtu.be/HPNYuGkkx70"><img src="https://img.youtube.com/vi/HPNYuGkkx70/maxresdefault.jpg" width="200" alt="Watch the demo video"></a>
     </td>
     <td valign="middle">
-      <h3><a href="https://youtu.be/4bLt9BX89OE">▶ Watch the demo video</a></h3>
+      <h3><a href="https://youtu.be/HPNYuGkkx70">▶ Watch the demo video</a></h3>
       Opens on YouTube.
     </td>
   </tr>
@@ -22,7 +22,7 @@
 >
 > To try Overwatch, use this kit to start it on your own machine. Then connect a **dev or test** Metabase to it to explore Overwatch.
 >
-> To run Overwatch in your own infrastructure, use this kit as a guide. Point a DevOps engineer (or an AI agent) at this folder. It shows what Overwatch needs: the four services, their settings, the first-start scripts, and the ports. Use it to write your own Terraform, Helm, or other infrastructure-as-code. Don't run this `compose.yaml` as it is in production.
+> To run Overwatch in your own infrastructure, use this kit as a guide. Point a DevOps engineer (or an AI agent) at this folder. It shows what Overwatch needs: the four services, their settings, the first-start scripts, and the ports. Use it to write your own Terraform, Helm, or other infrastructure-as-code. Don't run this `compose.yaml` as it is in production. For the full production steps, see the [Overwatch page on Docker Hub](https://hub.docker.com/r/metabase/overwatch).
 
 Overwatch watches your Metabase for data exfiltration and other suspicious activity, such as unusual logins, unusual access to sensitive data, and risky sharing. It reads the application database of your Metabase all the time and analyzes it. It raises an alert when something looks wrong.
 
@@ -39,7 +39,7 @@ This kit starts everything Overwatch needs, **except your own Metabase**. When O
 
 This kit uses two names. **OW-MB** is the Metabase that Overwatch runs for itself. A **monitored-MB** is any Metabase that Overwatch watches.
 
-The images are `metabase/overwatch`, `metabase/metabase-enterprise`, `postgres`, and `clickhouse/clickhouse-server`. The versions are pinned in [compose.yaml](compose.yaml).
+The images are [`metabase/overwatch`](https://hub.docker.com/r/metabase/overwatch), `metabase/metabase-enterprise`, `postgres`, and `clickhouse/clickhouse-server`. The versions are pinned in [compose.yaml](compose.yaml).
 
 ## What you need
 
@@ -93,7 +93,11 @@ Wait until Metabase confirms the features are on.
 
 4. Open <http://localhost:8080> and log in with `OW_ADMIN_EMAIL` and `OW_ADMIN_PASSWORD`.
 
-5. Add your monitored-MB. Follow [Add your Metabase to Overwatch](docs/add-your-metabase.md). Repeat the guide for each extra instance.
+5. **Add your monitored-MB.** Follow [Add your Metabase to Overwatch](docs/add-your-metabase.md). Repeat the guide for each extra instance.
+
+> [!IMPORTANT]
+>
+> **Overwatch shows nothing until you do step 5.** Next, open [Add your Metabase to Overwatch](docs/add-your-metabase.md) and follow it.
 
 ## Old suspicious activity shows up in the incident list
 
