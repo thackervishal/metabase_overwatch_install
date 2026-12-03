@@ -1,0 +1,148 @@
+# Overwatch, ready to run. This file starts everything Overwatch needs, except the Metabase you want to monitor:
+#
+#   clickhouse   Overwatch's warehouse
+#   postgres     Overwatch's state (incidents, decisions) and the app database of its own Metabase
+#   metabase     a NEW Metabase, used only by Overwatch for its dashboards. Overwatch sets it up. Do not open it first.
+#   overwatch    the image: web UI, detection, and the readers that read your Metabase
+#
+# Settings come from .env (see README.md, step 2). Start with:  docker compose up -d
+name: overwatch
+
+x-logging: &logging {driver: local}
+
+services:
+  clickhouse:
+    logging: *logging
+    image: clickhouse/clickhouse-server:26.3.53.4
+    restart: unless-stopped
+    # Only what the first-start script needs to make Overwatch's database and logins (init/clickhouse-init.sh).
+    environment:
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: ${OW_CLICKHOUSE_ADMIN_PASSWORD:?set OW_CLICKHOUSE_ADMIN_PASSWORD in .env}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      OW_CLICKHOUSE_DATABASE: overwatch
+      OW_CLICKHOUSE_PASSWORD: ${OW_CLICKHOUSE_PASSWORD:?set OW_CLICKHOUSE_PASSWORD in .env}
+      OW_CLICKHOUSE_METABASE_PASSWORD: ${OW_CLICKHOUSE_METABASE_PASSWORD:?set OW_CLICKHOUSE_METABASE_PASSWORD in .env}
+    mem_limit: ${OW_CLICKHOUSE_MEMORY_GB:-4}g
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    volumes:
+      - ch-data:/var/lib/clickhouse
+      - ./config/clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./config/clickhouse/system-logs.xml:/etc/clickhouse-server/config.d/system-logs.xml:ro
+      - ./init/clickhouse.sql:/install/clickhouse.sql:ro
+      - ./init/clickhouse-init.sh:/docker-entrypoint-initdb.d/10-overwatch.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
+  postgres:
+    logging: *logging
+    image: postgres:16.15
+    restart: unless-stopped
+    # Only what the first-start script needs (init/postgres-init.sh).
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${OW_POSTGRES_ADMIN_PASSWORD:?set OW_POSTGRES_ADMIN_PASSWORD in .env}
+      OW_POSTGRES_PASSWORD: ${OW_POSTGRES_PASSWORD:?set OW_POSTGRES_PASSWORD in .env}
+      OW_POSTGRES_METABASE_PASSWORD: ${OW_POSTGRES_METABASE_PASSWORD:?set OW_POSTGRES_METABASE_PASSWORD in .env}
+      OW_METABASE_DB_PASSWORD: ${OW_METABASE_DB_PASSWORD:?set OW_METABASE_DB_PASSWORD in .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./init/postgres.sql:/install/postgres.sql:ro
+      - ./init/postgres-init.sh:/docker-entrypoint-initdb.d/10-overwatch.sh:ro
+    healthcheck:
+      # TCP, not the socket: during the first start the temporary server listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d metabase || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
+  # Overwatch's own Metabase. New and not set up: Overwatch does that at its first start.
+  metabase:
+    logging: *logging
+    image: metabase/metabase-enterprise:v1.65.6.2
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy, restart: true}
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: postgres
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${OW_METABASE_DB_PASSWORD:?set OW_METABASE_DB_PASSWORD in .env}
+      JAVA_OPTS: -Xmx1536m
+      # Its warehouse (ClickHouse) is on this private network.
+      MB_WAREHOUSE_ALLOWED_NETWORKS: allow-private
+      MB_SEND_EMAIL_ON_FIRST_LOGIN_FROM_NEW_DEVICE: "false"
+    mem_limit: 2560m
+    ports:
+      - "${OW_BIND:-127.0.0.1}:${OW_METABASE_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health | grep -q ok || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 480s
+      start_interval: 5s
+
+  overwatch:
+    logging: *logging
+    # Pinned on purpose: a new version migrates the databases and cannot go back. Upgrade by changing this tag.
+    image: metabase/overwatch:v0.1.2
+    restart: unless-stopped
+    depends_on:
+      clickhouse: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    # The host as host.docker.internal, so that a Metabase database on this machine can be reached (Linux needs it).
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      OW_LICENSE_TOKEN: ${OW_LICENSE_TOKEN:?set OW_LICENSE_TOKEN in .env}
+      OW_ENCRYPTION_KEY: ${OW_ENCRYPTION_KEY:?set OW_ENCRYPTION_KEY in .env (32 characters or more)}
+      OW_BASE_URL: ${OW_BASE_URL:-http://localhost:8080}
+      OW_ADMIN_EMAIL: ${OW_ADMIN_EMAIL:?set OW_ADMIN_EMAIL in .env}
+      OW_ADMIN_PASSWORD: ${OW_ADMIN_PASSWORD:?set OW_ADMIN_PASSWORD in .env (12 characters or more)}
+      OW_POSTGRES_HOST: postgres
+      OW_POSTGRES_DATABASE: overwatch
+      OW_POSTGRES_USER: overwatch
+      OW_POSTGRES_PASSWORD: ${OW_POSTGRES_PASSWORD}
+      OW_POSTGRES_METABASE_USER: overwatch_metabase
+      OW_POSTGRES_METABASE_PASSWORD: ${OW_POSTGRES_METABASE_PASSWORD}
+      OW_CLICKHOUSE_HOST: clickhouse
+      OW_CLICKHOUSE_DATABASE: overwatch
+      OW_CLICKHOUSE_USER: overwatch
+      OW_CLICKHOUSE_PASSWORD: ${OW_CLICKHOUSE_PASSWORD}
+      OW_CLICKHOUSE_METABASE_USER: overwatch_metabase
+      OW_CLICKHOUSE_METABASE_PASSWORD: ${OW_CLICKHOUSE_METABASE_PASSWORD}
+      OW_METABASE_URL: ${OW_METABASE_URL:-http://localhost:3000}
+      OW_METABASE_INTERNAL_URL: http://metabase:3000
+      # The password of the read-only login on the Metabase you monitor, for overwatch.yaml ("{{ env ... }}").
+      OW_MONITORED_DB_PASSWORD: ${OW_MONITORED_DB_PASSWORD:-}
+    volumes:
+      - type: bind
+        source: ./overwatch.yaml
+        target: /config/overwatch.yaml
+        read_only: true
+        bind: {create_host_path: false}
+    ports:
+      - "${OW_BIND:-127.0.0.1}:${OW_HTTP_PORT:-8080}:8000"
+    mem_limit: 3g
+    stop_grace_period: 100s  # a reader finishes its cycle first
+    healthcheck:
+      test: ["CMD", "overwatch", "health"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+      start_period: 300s
+      start_interval: 5s
+
+volumes:
+  ch-data:
+  pg-data:

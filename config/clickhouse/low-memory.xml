@@ -1,0 +1,18 @@
+<!-- Memory settings for ClickHouse in this compose file. The container limit is OW_CLICKHOUSE_MEMORY_GB (4 by default).
+     ClickHouse reads that limit as its RAM, so the ratio below caps the server at 85% of it. -->
+<clickhouse>
+    <max_server_memory_usage_to_ram_ratio>0.85</max_server_memory_usage_to_ram_ratio>
+    <mark_cache_size>268435456</mark_cache_size>
+    <index_mark_cache_size>67108864</index_mark_cache_size>
+    <uncompressed_cache_size>16777216</uncompressed_cache_size>
+    <index_uncompressed_cache_size>16777216</index_uncompressed_cache_size>
+    <mmap_cache_size>256</mmap_cache_size>
+    <compiled_expression_cache_size>67108864</compiled_expression_cache_size>
+    <max_concurrent_queries>64</max_concurrent_queries>
+    <mlock_executable>false</mlock_executable>
+
+    <!-- The packaged default log level is trace. It writes a lot of data into the container. -->
+    <logger>
+        <level>information</level>
+    </logger>
+</clickhouse>

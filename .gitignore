@@ -1,0 +1,4 @@
+# Secrets and local config. Never commit these.
+.env
+overwatch.yaml
+*.bak

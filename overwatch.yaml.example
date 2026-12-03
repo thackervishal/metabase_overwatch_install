@@ -1,0 +1,27 @@
+# Overwatch's configuration file. scripts/make-env.sh copies this to overwatch.yaml.
+# Overwatch reads it only when it starts: after an edit, run  docker compose restart overwatch.
+#
+# You do not have to put anything here. You can add each Metabase in the web UI instead
+# (docs/add-your-metabase.md, "Add it in the web UI"). Use this file when you want the setup to be repeatable.
+
+# Metabases to monitor. Remove the "#" from the lines below and fill in your values.
+# instances:
+#   - id: prod                              # a-z, 0-9 and "-", 1 to 32 characters. It cannot change later.
+#     name: Production
+#     site_url: https://metabase.example.com        # the address your people open in the browser
+#     host: metabase-db.example.internal            # the host of the Metabase APPLICATION DATABASE (Postgres)
+#     port: 5432
+#     database: metabase                            # its database name
+#     user: overwatch_ro                             # the read-only login (see docs/add-your-metabase.md)
+#     password: "{{ env OW_MONITORED_DB_PASSWORD }}"  # set OW_MONITORED_DB_PASSWORD in .env
+#     sslmode: prefer                               # disable, prefer, require, verify-ca or verify-full
+#     enabled: true
+
+# Email for incidents. Optional. Overwatch then sends high and critical incidents to OW_ADMIN_EMAIL.
+# A server that needs TLS from the first byte (port 465) does not work. Use STARTTLS (port 587).
+# smtp:
+#   host: smtp.example.com
+#   port: 587
+#   user: alerts@example.com
+#   password: "{{ env OW_SMTP_PASSWORD }}"    # add OW_SMTP_PASSWORD under "environment:" in compose.yaml
+#   from_addr: alerts@example.com
